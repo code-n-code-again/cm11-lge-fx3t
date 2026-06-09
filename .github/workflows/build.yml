@@ -1,0 +1,54 @@
+name: Build CM11 LG F3
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-20.04
+
+    steps:
+    - name: Liberar Espaço em Disco
+      run: |
+        sudo rm -rf /usr/share/dotnet
+        sudo rm -rf /usr/local/lib/android
+        sudo rm -rf /opt/ghc
+        sudo rm -rf /usr/local/share/boost
+
+    - name: Instalar Java 7
+      uses: actions/setup-java@v4
+      with:
+        distribution: 'zulu'
+        java-version: '7'
+
+    - name: Instalar Dependencias e Python 2
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y git-core gnupg flex bison gperf build-essential zip curl zlib1g-dev gcc-multilib g++-multilib libc6-dev-i386 lib32ncurses5-dev x11proto-core-dev libx11-dev lib32z-dev ccache libgl1-mesa-dev libxml2-utils xsltproc unzip python2 bc
+        sudo ln -sf /usr/bin/python2 /usr/bin/python
+
+    - name: Configurar Repo do Google
+      run: |
+        git config --global user.email "bot@build.com"
+        git config --global user.name "ActionsBot"
+        mkdir -p ~/bin
+        curl https://storage.googleapis.com/git-repo-downloads/repo > ~/bin/repo
+        chmod a+x ~/bin/repo
+
+    - name: Baixar Codigo Fonte e Compilar
+      run: |
+        export PATH=~/bin:$PATH
+        mkdir cm11 && cd cm11
+        repo init -u https://github.com/LineageOS/android.git -b cm-11.0
+        mkdir -p .repo/local_manifests
+        echo '<?xml version="1.0" encoding="UTF-8"?><manifest><project name="daemon32/android_lge_fx3t" path="device/lge/fx3t" remote="github" revision="master" /></manifest>' > .repo/local_manifests/roomservice.xml
+        repo sync -f -c -j8 --no-clone-bundle --no-tags
+        source build/envsetup.sh
+        breakfast fx3t
+        brunch fx3t
+
+    - name: Enviar ROM Pronta
+      uses: actions/upload-artifact@v4
+      with:
+        name: CyanogenMod11-FX3T
+        path: cm11/out/target/product/fx3t/*.zip
